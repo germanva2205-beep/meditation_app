@@ -96,7 +96,7 @@ fun App() {
         controller.isAppearanceLightStatusBars = !theme.dark
         controller.isAppearanceLightNavigationBars = !theme.dark
     }
-    MaterialTheme(colorScheme = theme.colorScheme()) {
+    MaterialTheme(colorScheme = theme.colorScheme(), typography = appTypography()) {
         CompositionLocalProvider(
             LocalAppTheme provides theme,
             LocalContentColor provides theme.text,
@@ -326,26 +326,13 @@ fun BreatheScreen(onClose: () -> Unit) {
         Text("Дыхание", fontSize = 32.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(16.dp))
         techniques.forEachIndexed { index, technique ->
-            Card(
-                onClick = { selected = index },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 12.dp),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = theme.card),
-                border = if (index == selected) BorderStroke(2.dp, theme.accent) else null,
-            ) {
-                Column(Modifier.padding(16.dp)) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(technique.name, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
-                        Text(technique.pattern, color = theme.accent, fontSize = 16.sp)
-                    }
-                    Text(technique.description, color = theme.dim, fontSize = 15.sp)
-                }
-            }
+            TechniqueCard(
+                technique.name,
+                technique.pattern,
+                technique.description,
+                index,
+                index == selected,
+            ) { selected = index }
         }
         Spacer(Modifier.height(8.dp))
         Text("Сколько минут?", color = theme.dim, fontSize = 16.sp)

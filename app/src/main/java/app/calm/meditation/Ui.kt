@@ -10,6 +10,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -267,5 +268,91 @@ fun StatCard(title: String, value: String, modifier: Modifier = Modifier, height
     ) {
         Text(title, color = theme.dim, fontSize = 14.sp)
         Text(value, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+private fun nunito(w: Int) = androidx.compose.ui.text.font.Font(
+    R.font.nunito,
+    androidx.compose.ui.text.font.FontWeight(w),
+    variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(
+        androidx.compose.ui.text.font.FontVariation.weight(w),
+    ),
+)
+
+val AppFont = androidx.compose.ui.text.font.FontFamily(
+    nunito(400), nunito(500), nunito(600), nunito(700), nunito(800),
+)
+
+fun appTypography(): androidx.compose.material3.Typography {
+    val d = androidx.compose.material3.Typography()
+    return androidx.compose.material3.Typography(
+        displayLarge = d.displayLarge.copy(fontFamily = AppFont),
+        displayMedium = d.displayMedium.copy(fontFamily = AppFont),
+        displaySmall = d.displaySmall.copy(fontFamily = AppFont),
+        headlineLarge = d.headlineLarge.copy(fontFamily = AppFont),
+        headlineMedium = d.headlineMedium.copy(fontFamily = AppFont),
+        headlineSmall = d.headlineSmall.copy(fontFamily = AppFont),
+        titleLarge = d.titleLarge.copy(fontFamily = AppFont),
+        titleMedium = d.titleMedium.copy(fontFamily = AppFont),
+        titleSmall = d.titleSmall.copy(fontFamily = AppFont),
+        bodyLarge = d.bodyLarge.copy(fontFamily = AppFont),
+        bodyMedium = d.bodyMedium.copy(fontFamily = AppFont),
+        bodySmall = d.bodySmall.copy(fontFamily = AppFont),
+        labelLarge = d.labelLarge.copy(fontFamily = AppFont),
+        labelMedium = d.labelMedium.copy(fontFamily = AppFont),
+        labelSmall = d.labelSmall.copy(fontFamily = AppFont),
+    )
+}
+
+@Composable
+fun TechniqueCard(
+    name: String,
+    pattern: String,
+    description: String,
+    kind: Int,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val theme = LocalAppTheme.current
+    val shape = RoundedCornerShape(22.dp)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(bottom = 12.dp)
+            .shadow(if (selected) 8.dp else 3.dp, shape, spotColor = theme.accent)
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    listOf(theme.card, theme.accent.copy(alpha = if (selected) 0.30f else 0.14f)),
+                ),
+            )
+            .then(if (selected) Modifier.border(2.dp, theme.accent, shape) else Modifier)
+            .clickable(onClick = onClick),
+    ) {
+        Canvas(Modifier.matchParentSize()) {
+            val c = Offset(size.width * 0.88f, size.height * 0.5f)
+            val base = size.height * 0.9f
+            for (i in 0..3) {
+                val r = base * (0.35f + 0.28f * i) * (if (kind % 2 == 0) 1f else 0.85f)
+                drawCircle(theme.accent.copy(alpha = 0.16f - 0.03f * i), r, c, style = Stroke(width = 3f + kind))
+            }
+            drawCircle(theme.accent.copy(alpha = 0.22f), size.height * 0.16f, c)
+        }
+        Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
+            Text(name, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+            Spacer(Modifier.height(6.dp))
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(theme.accent.copy(alpha = 0.20f))
+                    .padding(horizontal = 12.dp, vertical = 3.dp),
+            ) {
+                Text(pattern, color = theme.accent, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(description, color = theme.dim, fontSize = 15.sp, modifier = Modifier.padding(end = 56.dp))
+        }
     }
 }
