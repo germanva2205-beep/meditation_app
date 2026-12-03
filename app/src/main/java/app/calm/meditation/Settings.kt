@@ -17,6 +17,9 @@ import kotlin.math.max
 
 val sounds = listOf(
     "none" to "Без звука",
+    "bowls_mixed" to "Чаши: смешанные",
+    "bowls_deep" to "Чаши: глубокие",
+    "bowls_bright" to "Чаши: светлые",
     "rain" to "Дождь",
     "ocean" to "Океан",
     "ambient" to "Эмбиент",

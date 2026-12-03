@@ -16,6 +16,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import java.util.Random
 import kotlin.math.PI
+import kotlin.math.exp
 import kotlin.math.sin
 
 /** Фоновые звуки создаются в коде в реальном времени, поэтому файлы не нужны. */
@@ -79,8 +80,84 @@ object SoundEngine {
         track = null
     }
 
+    /** Самоиграющие чаши: случайные удары разной высоты, которые звучат вместе и с эхом. */
+    private class BowlMusic(kind: String) {
+        private val rnd = Random()
+
+        private class Voice(val freq: Double, val amp: Float, detune: Double) {
+            var age = 0
+            val phases = DoubleArray(4)
+            val ratios = doubleArrayOf(1.0, 1.0 + detune, 2.71, 5.15)
+            val gains = doubleArrayOf(1.0, 0.7, 0.45, 0.18)
+            private val decaySteps = doubleArrayOf(0.30, 0.30, 0.6, 1.2).map { exp(-it / RATE) }
+            private val env = doubleArrayOf(1.0, 1.0, 1.0, 1.0)
+
+            val done get() = age > RATE * 25
+
+            fun next(): Float {
+                val attack = minOf(1.0, age / (0.02 * RATE))
+                age++
+                var sum = 0.0
+                for (i in 0..3) {
+                    phases[i] += 2 * PI * freq * ratios[i] / RATE
+                    if (phases[i] > 2 * PI) phases[i] -= 2 * PI
+                    env[i] *= decaySteps[i]
+                    sum += sin(phases[i]) * gains[i] * env[i]
+                }
+                return (sum * amp * attack).toFloat()
+            }
+        }
+
+        private val deep = doubleArrayOf(130.81, 146.83, 164.81, 196.0, 220.0)
+        private val bright = doubleArrayOf(261.63, 293.66, 329.63, 392.0, 440.0, 523.25)
+        private val notes = when (kind) {
+            "bowls_deep" -> deep
+            "bowls_bright" -> bright
+            else -> deep + bright
+        }
+        private val voices = ArrayList<Voice>()
+        private var samples = 0
+        private var nextStrike = (0.5 * RATE).toInt()
+        private var lastNote = -1
+
+        private val delay = FloatArray(RATE)
+        private var delayPos = 0
+        private val tap1 = (0.43 * RATE).toInt()
+        private val tap2 = (0.71 * RATE).toInt()
+
+        fun next(): Float {
+            if (samples >= nextStrike) {
+                var index = rnd.nextInt(notes.size)
+                if (index == lastNote) index = (index + 1) % notes.size
+                lastNote = index
+                voices.add(
+                    Voice(
+                        notes[index],
+                        0.12f + rnd.nextFloat() * 0.07f,
+                        0.002 + rnd.nextDouble() * 0.004,
+                    )
+                )
+                nextStrike = samples + ((6 + rnd.nextFloat() * 8) * RATE).toInt()
+            }
+            samples++
+            var dry = 0f
+            val iterator = voices.iterator()
+            while (iterator.hasNext()) {
+                val voice = iterator.next()
+                dry += voice.next()
+                if (voice.done) iterator.remove()
+            }
+            val echo1 = delay[(delayPos - tap1 + delay.size) % delay.size]
+            val echo2 = delay[(delayPos - tap2 + delay.size) % delay.size]
+            delay[delayPos] = dry + 0.35f * echo1
+            delayPos = (delayPos + 1) % delay.size
+            return dry + 0.3f * echo1 + 0.2f * echo2
+        }
+    }
+
     private class Generator(private val kind: String) {
         private val rnd = Random()
+        private val bowls = if (kind.startsWith("bowls")) BowlMusic(kind) else null
         private var time = 0.0
         private var b0 = 0f
         private var b1 = 0f
@@ -125,6 +202,7 @@ object SoundEngine {
                 "rain" -> rain()
                 "ocean" -> ocean()
                 "ambient" -> ambient()
+                "bowls_deep", "bowls_bright", "bowls_mixed" -> bowls?.next() ?: 0f
                 else -> 0f
             }
         }
