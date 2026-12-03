@@ -242,7 +242,7 @@ fun SoundPicker() {
 fun VolumeSlider() {
     val theme = LocalAppTheme.current
     Text("Громкость звука", color = theme.dim, fontSize = 16.sp)
-    Slider(value = Settings.volume, onValueChange = { Settings.setVolume(it) })
+    Slider(value = Settings.volume, onValueChange = { Settings.changeVolume(it) })
 }
 
 @Composable
@@ -538,7 +538,7 @@ fun SettingsScreen(onClose: () -> Unit) {
                 FilterChip(
                     selected = Settings.bell == id,
                     onClick = {
-                        Settings.setBell(id)
+                        Settings.changeBell(id)
                         Bell.play(id)
                     },
                     label = { Text(name, fontSize = 16.sp) },

@@ -53,7 +53,7 @@ object Settings {
         prefs.edit().putString("theme", id).apply()
     }
 
-    fun setBell(id: String) {
+    fun changeBell(id: String) {
         bell = id
         prefs.edit().putString("bell", id).apply()
     }
@@ -63,7 +63,7 @@ object Settings {
         prefs.edit().putString("sound", id).apply()
     }
 
-    fun setVolume(value: Float) {
+    fun changeVolume(value: Float) {
         volume = value
         SoundEngine.volume = value
         prefs.edit().putFloat("volume", value).apply()
