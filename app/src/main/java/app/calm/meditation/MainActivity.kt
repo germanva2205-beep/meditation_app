@@ -11,6 +11,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -35,13 +36,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,7 +62,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
@@ -82,6 +79,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         Settings.load(this)
+        Journal.load(this)
+        Reminder.load(this)
+        Reminder.schedule(this)
         setContent { App() }
     }
 }
@@ -122,6 +122,7 @@ fun Router() {
     when (screen) {
         "meditate" -> MeditateScreen { screen = "home" }
         "breathe" -> BreatheScreen { screen = "home" }
+        "journal" -> JournalScreen { screen = "home" }
         "settings" -> SettingsScreen { screen = "home" }
         else -> HomeScreen { screen = it }
     }
@@ -145,6 +146,15 @@ fun BackgroundSound() {
     }
 }
 
+/** Записывает в дневник фактическое время сессии, даже если её завершили раньше. */
+@Composable
+fun RecordSession(kind: String) {
+    DisposableEffect(Unit) {
+        val start = SystemClock.elapsedRealtime()
+        onDispose { Journal.add(kind, (SystemClock.elapsedRealtime() - start) / 1000) }
+    }
+}
+
 @Composable
 fun HomeScreen(onOpen: (String) -> Unit) {
     val context = LocalContext.current
@@ -155,41 +165,25 @@ fun HomeScreen(onOpen: (String) -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(24.dp),
         verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        CardArt("lotus", theme.accent, Modifier.size(110.dp))
+        Spacer(Modifier.height(8.dp))
         Text("Медитация", fontSize = 38.sp, fontWeight = FontWeight.Bold)
         Text("Без рекламы и подписок", color = theme.dim, fontSize = 18.sp)
-        Spacer(Modifier.height(36.dp))
-        HomeCard("Медитация", "Таймер, фоновые звуки, колокольчик") { onOpen("meditate") }
-        Spacer(Modifier.height(14.dp))
-        HomeCard("Дыхание", "Квадратное, 4-7-8 и другие техники") { onOpen("breathe") }
-        Spacer(Modifier.height(14.dp))
-        HomeCard("Оформление", "Цвета, фоны, колокольчик") { onOpen("settings") }
+        Spacer(Modifier.height(28.dp))
+        HomeCard("Медитация", "Таймер, фоновые звуки, чаши", "meditate") { onOpen("meditate") }
+        Spacer(Modifier.height(12.dp))
+        HomeCard("Дыхание", "Квадратное, 4-7-8 и другие", "breathe") { onOpen("breathe") }
+        Spacer(Modifier.height(12.dp))
+        HomeCard("Дневник", "Календарь и напоминания", "journal") { onOpen("journal") }
+        Spacer(Modifier.height(12.dp))
+        HomeCard("Оформление", "Цвета, фоны, колокольчик", "settings") { onOpen("settings") }
         if (SUPPORT_URL.isNotBlank()) {
-            Spacer(Modifier.height(28.dp))
-            OutlinedButton(
-                onClick = {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SUPPORT_URL)))
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("Поддержать автора", modifier = Modifier.padding(vertical = 6.dp), fontSize = 16.sp)
-            }
-        }
-    }
-}
-
-@Composable
-fun HomeCard(title: String, subtitle: String, onClick: () -> Unit) {
-    val theme = LocalAppTheme.current
-    Card(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = theme.card),
-    ) {
-        Column(Modifier.padding(22.dp)) {
-            Text(title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, color = theme.dim, fontSize = 16.sp)
+            Spacer(Modifier.height(24.dp))
+            SecondaryButton("Поддержать автора", {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SUPPORT_URL)))
+            })
         }
     }
 }
@@ -198,17 +192,10 @@ fun HomeCard(title: String, subtitle: String, onClick: () -> Unit) {
 fun DurationPicker(options: List<Int>, selected: Int, onSelect: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { minutes ->
-            FilterChip(
+            PillChip(
+                "$minutes",
                 selected = minutes == selected,
                 onClick = { onSelect(minutes) },
-                label = {
-                    Text(
-                        "$minutes",
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = TextAlign.Center,
-                        fontSize = 16.sp,
-                    )
-                },
                 modifier = Modifier.weight(1f),
             )
         }
@@ -225,11 +212,7 @@ fun SoundPicker() {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         sounds.forEach { (id, name) ->
-            FilterChip(
-                selected = Settings.soundId == id,
-                onClick = { Settings.setSound(id) },
-                label = { Text(name, fontSize = 16.sp) },
-            )
+            PillChip(name, Settings.soundId == id, { Settings.setSound(id) })
         }
     }
     if (Settings.soundId != "none") {
@@ -271,13 +254,9 @@ fun MeditateScreen(onClose: () -> Unit) {
         Spacer(Modifier.height(24.dp))
         SoundPicker()
         Spacer(Modifier.height(32.dp))
-        Button(onClick = { running = true }, modifier = Modifier.fillMaxWidth()) {
-            Text("Начать", modifier = Modifier.padding(vertical = 8.dp), fontSize = 18.sp)
-        }
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) {
-            Text("Назад", fontSize = 16.sp)
-        }
+        PrimaryButton("Начать", { running = true })
+        Spacer(Modifier.height(12.dp))
+        SecondaryButton("Назад", onClose)
     }
 }
 
@@ -286,6 +265,7 @@ fun MeditationSession(minutes: Int, onDone: () -> Unit) {
     val theme = LocalAppTheme.current
     KeepScreenOn()
     BackgroundSound()
+    RecordSession("meditate")
     var leftMs by remember { mutableLongStateOf(minutes * 60_000L) }
 
     LaunchedEffect(minutes) {
@@ -321,7 +301,7 @@ fun MeditationSession(minutes: Int, onDone: () -> Unit) {
             Column(Modifier.width(280.dp)) { VolumeSlider() }
         }
         Spacer(Modifier.height(40.dp))
-        OutlinedButton(onClick = onDone) { Text("Завершить", fontSize = 16.sp) }
+        SecondaryButton("Завершить", onDone, Modifier.width(240.dp))
     }
 }
 
@@ -351,7 +331,7 @@ fun BreatheScreen(onClose: () -> Unit) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 12.dp),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(18.dp),
                 colors = CardDefaults.cardColors(containerColor = theme.card),
                 border = if (index == selected) BorderStroke(2.dp, theme.accent) else null,
             ) {
@@ -374,13 +354,9 @@ fun BreatheScreen(onClose: () -> Unit) {
         Spacer(Modifier.height(20.dp))
         SoundPicker()
         Spacer(Modifier.height(24.dp))
-        Button(onClick = { running = true }, modifier = Modifier.fillMaxWidth()) {
-            Text("Начать", modifier = Modifier.padding(vertical = 8.dp), fontSize = 18.sp)
-        }
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) {
-            Text("Назад", fontSize = 16.sp)
-        }
+        PrimaryButton("Начать", { running = true })
+        Spacer(Modifier.height(12.dp))
+        SecondaryButton("Назад", onClose)
     }
 }
 
@@ -389,6 +365,7 @@ fun BreathingSession(technique: Technique, minutes: Int, onDone: () -> Unit) {
     val theme = LocalAppTheme.current
     KeepScreenOn()
     BackgroundSound()
+    RecordSession("breathe")
     val context = LocalContext.current
     val scale = remember { Animatable(SCALE_OUT) }
     var label by remember { mutableStateOf("") }
@@ -438,7 +415,12 @@ fun BreathingSession(technique: Technique, minutes: Int, onDone: () -> Unit) {
                         scaleX = scale.value
                         scaleY = scale.value
                     }
-                    .background(theme.accent.copy(alpha = 0.4f), CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            listOf(theme.accent.copy(alpha = 0.15f), theme.accent.copy(alpha = 0.55f))
+                        ),
+                        CircleShape,
+                    )
                     .border(3.dp, theme.accent, CircleShape)
             )
             Text("$secondsLeft", fontSize = 56.sp, fontWeight = FontWeight.Light)
@@ -456,7 +438,7 @@ fun BreathingSession(technique: Technique, minutes: Int, onDone: () -> Unit) {
             Column(Modifier.width(280.dp)) { VolumeSlider() }
         }
         Spacer(Modifier.height(24.dp))
-        OutlinedButton(onClick = onDone) { Text("Завершить", fontSize = 16.sp) }
+        SecondaryButton("Завершить", onDone, Modifier.width(240.dp))
     }
 }
 
@@ -468,7 +450,7 @@ fun SettingsScreen(onClose: () -> Unit) {
     var imageError by remember { mutableStateOf(false) }
 
     val picker = rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.GetContent()
+        ActivityResultContracts.GetContent()
     ) { uri ->
         if (uri != null) {
             scope.launch {
@@ -502,7 +484,7 @@ fun SettingsScreen(onClose: () -> Unit) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 10.dp),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(18.dp),
                 colors = CardDefaults.cardColors(containerColor = theme.card),
                 border = if (item.id == Settings.themeId) BorderStroke(2.dp, theme.accent) else null,
             ) {
@@ -521,12 +503,7 @@ fun SettingsScreen(onClose: () -> Unit) {
                 }
             }
         }
-        OutlinedButton(
-            onClick = { picker.launch("image/*") },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text("Выбрать картинку из галереи", fontSize = 16.sp)
-        }
+        SecondaryButton("Выбрать картинку из галереи", { picker.launch("image/*") })
         if (imageError) {
             Text("Не удалось открыть картинку", color = theme.dim, fontSize = 15.sp)
         }
@@ -535,19 +512,13 @@ fun SettingsScreen(onClose: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("bell" to "Колокольчик", "bowl" to "Поющая чаша").forEach { (id, name) ->
-                FilterChip(
-                    selected = Settings.bell == id,
-                    onClick = {
-                        Settings.changeBell(id)
-                        Bell.play(id)
-                    },
-                    label = { Text(name, fontSize = 16.sp) },
-                )
+                PillChip(name, Settings.bell == id, {
+                    Settings.changeBell(id)
+                    Bell.play(id)
+                })
             }
         }
         Spacer(Modifier.height(24.dp))
-        OutlinedButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) {
-            Text("Назад", fontSize = 16.sp)
-        }
+        SecondaryButton("Назад", onClose)
     }
 }
