@@ -205,6 +205,17 @@ fun DurationPicker(options: List<Int>, selected: Int, onSelect: (Int) -> Unit) {
 @Composable
 fun SoundPicker() {
     val theme = LocalAppTheme.current
+    Text("Музыка для медитации", color = theme.dim, fontSize = 16.sp)
+    Spacer(Modifier.height(8.dp))
+    Row(
+        Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        music.forEach { (id, name) ->
+            PillChip(name, Settings.soundId == id, { Settings.setSound(if (Settings.soundId == id) "none" else id) })
+        }
+    }
+    Spacer(Modifier.height(12.dp))
     Text("Фоновый звук", color = theme.dim, fontSize = 16.sp)
     Spacer(Modifier.height(8.dp))
     Row(
@@ -506,6 +517,13 @@ fun SettingsScreen(onClose: () -> Unit) {
             }
         }
         Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(16.dp))
+        Text(
+            "Музыка: коллекция Open Lo-Fi (btahir), лицензия CC0 1.0, общественное достояние.",
+            color = theme.dim,
+            fontSize = 13.sp,
+        )
+        Spacer(Modifier.height(12.dp))
         SecondaryButton("Назад", onClose)
     }
 }

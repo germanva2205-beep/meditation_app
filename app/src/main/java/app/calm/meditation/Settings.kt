@@ -15,11 +15,22 @@ import androidx.exifinterface.media.ExifInterface
 import java.io.File
 import kotlin.math.max
 
+val music = listOf(
+    Triple("music_almost_floating", "Почти невесомость", R.raw.almost_floating),
+    Triple("music_aurora_on_mute", "Северное сияние", R.raw.aurora_on_mute),
+    Triple("music_drifting_through_fog", "Дрейф в тумане", R.raw.drifting_through_fog),
+    Triple("music_first_light_on_the_ridge", "Первый свет на хребте", R.raw.first_light_on_the_ridge),
+    Triple("music_moonlit_moss", "Мох в лунном свете", R.raw.moonlit_moss),
+    Triple("music_soft_weightless_hours", "Мягкие часы", R.raw.soft_weightless_hours),
+    Triple("music_underwater_dreamscape", "Подводный сон", R.raw.underwater_dreamscape),
+    Triple("music_bells_before_sunrise", "Колокола перед рассветом", R.raw.bells_before_sunrise),
+    Triple("music_temple_at_dawn", "Храм на рассвете", R.raw.temple_at_dawn),
+    Triple("music_moon_through_bamboo", "Луна сквозь бамбук", R.raw.moon_through_bamboo),
+    Triple("music_teacup_morning_fog", "Чай и утренний туман", R.raw.teacup_morning_fog),
+)
+
 val sounds = listOf(
     "none" to "Без звука",
-    "bowls_mixed" to "Чаши: смешанные",
-    "bowls_deep" to "Чаши: глубокие",
-    "bowls_bright" to "Чаши: светлые",
     "rain" to "Дождь",
     "ocean" to "Океан",
     "ambient" to "Эмбиент",
@@ -47,6 +58,7 @@ object Settings {
         themeId = prefs.getString("theme", "light") ?: "light"
         bell = prefs.getString("bell", "bell") ?: "bell"
         soundId = prefs.getString("sound", "none") ?: "none"
+        if (soundId != "none" && sounds.none { it.first == soundId } && music.none { it.first == soundId }) soundId = "none"
         volume = prefs.getFloat("volume", 0.6f)
         SoundEngine.volume = volume
     }
